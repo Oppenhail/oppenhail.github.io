@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Discord Embed Builder — GitHub Pages</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: {
+            soft: "0 8px 30px rgba(0,0,0,0.10)",
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; }
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    .label { @apply text-sm font-medium text-slate-300; }
+    .input { @apply w-full rounded-xl bg-slate-800/60 border border-slate-700/70 px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500; }
+    .btn { @apply inline-flex items-center justify-center rounded-xl px-3 py-2 font-semibold disabled:opacity-60 disabled:cursor-not-allowed; }
+    .btn-primary { @apply bg-indigo-600 hover:bg-indigo-500 text-white; }
+    .btn-neutral { @apply bg-slate-700 hover:bg-slate-600 text-white; }
+    .btn-danger { @apply bg-rose-600 hover:bg-rose-500 text-white; }
+    .card { @apply rounded-2xl bg-slate-900/70 border border-slate-700/60 shadow-soft; }
+    .row { @apply grid grid-cols-1 md:grid-cols-2 gap-4; }
+    .tiny { @apply text-xs text-slate-400; }
+    .discord-card { @apply rounded-xl bg-slate-800/80 border border-slate-700 p-4; }
+    .field-row { @apply grid grid-cols-12 gap-2 items-start; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-100">
+  <header class="sticky top-0 z-10 backdrop-blur bg-slate-950/70 border-b border-slate-800">
+    <div class="mx-auto max-w-7xl px-4 py-4 flex items-center justify-between">
+      <h1 class="text-lg md:text-2xl font-bold">Discord Embed Builder</h1>
+      <div class="flex items-center gap-2">
+        <button id="btnExportJSON" class="btn btn-neutral">Copy JSON</button>
+        <button id="btnReset" class="btn btn-danger">Reset</button>
+        <a href="#relay" class="btn btn-neutral">Bot Relay Guide</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- LEFT: Builder -->
+    <section class="card p-5 lg:p-6">
+      <div class="mb-4 flex items-center gap-3">
+        <span class="label">Post Mode</span>
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input type="radio" name="mode" value="webhook" class="accent-indigo-500" checked>
+          Webhook (static-only, best for GitHub Pages)
+        </label>
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input type="radio" name="mode" value="relay" class="accent-indigo-500">
+          Bot Relay (requires serverless worker)
+        </label>
+      </div>
+
+      <!-- Webhook settings -->
+      <div id="webhookSettings" class="space-y-4">
+        <div>
+          <label class="label">Discord Webhook URL</label>
+          <input id="webhookUrl" class="input" placeholder="https://discord.com/api/webhooks/..." />
+          <p class="tiny mt-1">This will post directly to the channel that owns the webhook. Keep it secret.</p>
+        </div>
+        <div class="row">
+          <div>
+            <label class="label">Thread ID (optional)</label>
+            <input id="threadId" class="input" placeholder="123456789012345678" />
+            <p class="tiny mt-1">If provided, the message will be posted inside that thread.</p>
+          </div>
+          <div>
+            <label class="label">Allow @mentions</label>
+            <select id="allowMentions" class="input">
+              <option value="none" selected>Suppress all</option>
+              <option value="roles">Allow roles</option>
+              <option value="users">Allow users</option>
+              <option value="everyone">Allow @everyone/@here</option>
+              <option value="all">Allow all</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Relay settings -->
+      <div id="relaySettings" class="space-y-4 hidden">
+        <div class="row">
+          <div>
+            <label class="label">Channel ID</label>
+            <input id="relayChannelId" class="input" placeholder="123456789012345678" />
+          </div>
+          <div>
+            <label class="label">Relay Endpoint URL</label>
+            <input id="relayUrl" class="input" placeholder="https://your-worker.example.workers.dev/send" />
+            <p class="tiny mt-1">A tiny serverless function that holds your bot token and forwards the request.</p>
+          </div>
+        </div>
+        <div class="rounded-xl bg-amber-500/10 border border-amber-600/40 p-3 text-amber-200 tiny">
+          <b>Security:</b> Never put your bot token in this page. The relay holds it securely as an environment variable.
+        </div>
+      </div>
+
+      <hr class="my-5 border-slate-800/80" />
+
+      <!-- Sender -->
+      <div class="row">
+        <div>
+          <label class="label">Sender Name (username)</label>
+          <input id="senderName" class="input" placeholder="My App" />
+        </div>
+        <div>
+          <label class="label">Sender Avatar URL</label>
+          <input id="senderAvatar" class="input" placeholder="https://.../avatar.png" />
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <label class="label">Message Content (optional, plain text)</label>
+        <textarea id="content" class="input h-24" placeholder="This appears above the embed."></textarea>
+      </div>
+
+      <details class="mt-4" open>
+        <summary class="cursor-pointer text-slate-300 font-semibold mb-2">Embed</summary>
+        <div class="space-y-4 mt-3">
+          <div class="row">
+            <div>
+              <label class="label">Title</label>
+              <input id="embedTitle" class="input" placeholder="Title" />
+            </div>
+            <div>
+              <label class="label">Title URL</label>
+              <input id="embedUrl" class="input" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label class="label">Color</label>
+              <input id="embedColor" type="color" class="input h-10" value="#5865F2" />
+              <p class="tiny mt-1">Discord expects an integer; we convert this hex for you.</p>
+            </div>
+            <div class="flex items-end">
+              <label class="inline-flex items-center gap-2">
+                <input id="embedTimestamp" type="checkbox" class="accent-indigo-500" />
+                <span class="label">Include current timestamp</span>
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="label">Description (Markdown supported)</label>
+            <textarea id="embedDescription" class="input h-28" placeholder="Write the embed body..."></textarea>
+          </div>
+          <div class="row">
+            <div>
+              <label class="label">Author Name</label>
+              <input id="authorName" class="input" placeholder="Author" />
+            </div>
+            <div>
+              <label class="label">Author URL</label>
+              <input id="authorUrl" class="input" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label class="label">Author Icon URL</label>
+              <input id="authorIcon" class="input" placeholder="https://.../icon.png" />
+            </div>
+            <div>
+              <label class="label">Thumbnail URL</label>
+              <input id="thumbUrl" class="input" placeholder="https://.../thumb.png" />
+            </div>
+          </div>
+          <div>
+            <label class="label">Image URL</label>
+            <input id="imageUrl" class="input" placeholder="https://.../image.png" />
+          </div>
+          <div class="row">
+            <div>
+              <label class="label">Footer Text</label>
+              <input id="footerText" class="input" placeholder="Footer" />
+            </div>
+            <div>
+              <label class="label">Footer Icon URL</label>
+              <input id="footerIcon" class="input" placeholder="https://.../icon.png" />
+            </div>
+          </div>
+
+          <!-- Fields -->
+          <div class="mt-2">
+            <div class="flex items-center justify-between mb-2">
+              <span class="label">Fields</span>
+              <div class="flex items-center gap-2">
+                <button id="btnAddField" class="btn btn-neutral">Add Field</button>
+                <span class="tiny">Max 25</span>
+              </div>
+            </div>
+            <div id="fieldsContainer" class="space-y-2"></div>
+          </div>
+        </div>
+      </details>
+
+      <div class="mt-6 flex items-center gap-3">
+        <button id="btnSend" class="btn btn-primary">Send</button>
+        <span id="sendStatus" class="tiny"></span>
+      </div>
+    </section>
+
+    <!-- RIGHT: Preview & Raw JSON -->
+    <section class="space-y-6">
+      <div class="card p-5 lg:p-6">
+        <h2 class="text-lg font-semibold mb-3">Live Preview</h2>
+        <div id="preview" class="discord-card"></div>
+      </div>
+
+      <div class="card p-5 lg:p-6">
+        <h2 class="text-lg font-semibold mb-3">Raw Payload</h2>
+        <pre id="rawPayload" class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 overflow-x-auto text-xs"></pre>
+      </div>
+
+      <div id="relay" class="card p-5 lg:p-6">
+        <h2 class="text-lg font-semibold mb-3">Bot Relay (Channel ID) — Cloudflare Worker</h2>
+        <p class="tiny mb-3">If you want to post by <b>Channel ID</b> (not webhook), deploy this tiny Worker and set <b>DISCORD_TOKEN</b> as a secret. Point “Relay Endpoint URL” at it.</p>
+        <pre class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 overflow-x-auto text-xs">// wrangler.toml
+name = "discord-relay"
+main = "src/index.js"
+compatibility_date = "2024-06-20"
+
+// Bind a secret: wrangler secret put DISCORD_TOKEN
+</pre>
+        <pre class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 overflow-x-auto text-xs">// src/index.js
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { headers: corsHeaders() });
+    }
+    if (req.method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405, headers: corsHeaders() });
+    }
+    try {
+      const { channelId, payload } = await req.json();
+      if (!channelId || !payload) {
+        return new Response(JSON.stringify({ error: 'channelId and payload required' }), { status: 400, headers: corsHeadersJson() });
+      }
+      const res = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bot ${env.DISCORD_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      const text = await res.text();
+      return new Response(text, { status: res.status, headers: corsHeadersJson() });
+    } catch (e) {
+      return new Response(JSON.stringify({ error: e.message || 'relay error' }), { status: 500, headers: corsHeadersJson() });
+    }
+  }
+}
+
+function corsHeaders() {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  };
+}
+function corsHeadersJson() {
+  return { ...corsHeaders(), 'Content-Type': 'application/json' };
+}
+</pre>
+      </div>
+    </section>
+  </main>
+
+  <template id="fieldTemplate">
+    <div class="field-row">
+      <input class="col-span-3 input field-name" placeholder="Name" />
+      <textarea class="col-span-8 input field-value h-20" placeholder="Value"></textarea>
+      <div class="col-span-1 flex flex-col items-end gap-2">
+        <label class="inline-flex items-center gap-1 tiny">
+          <input type="checkbox" class="accent-indigo-500 field-inline" /> inline
+        </label>
+        <button class="btn btn-danger btn-remove">✕</button>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    // ---------- Utilities ----------
+    const $ = (s, r=document) => r.querySelector(s);
+    const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+
+    function hexToInt(hex) {
+      // expects #RRGGBB
+      if (!hex || !/^#?[0-9a-fA-F]{6}$/.test(hex)) return 0x5865F2; // default blurple
+      const clean = hex.startsWith('#') ? hex.slice(1) : hex;
+      return parseInt(clean, 16);
+    }
+
+    function buildAllowedMentions(val) {
+      switch (val) {
+        case 'roles': return { parse: ['roles'] };
+        case 'users': return { parse: ['users'] };
+        case 'everyone': return { parse: ['everyone'] };
+        case 'all': return { parse: ['roles', 'users', 'everyone'] };
+        default: return { parse: [] };
+      }
+    }
+
+    function collectFields() {
+      const rows = $$('#fieldsContainer .field-row');
+      const fields = [];
+      for (const row of rows) {
+        const name = $('.field-name', row).value.trim();
+        const value = $('.field-value', row).value.trim();
+        const inline = $('.field-inline', row).checked;
+        if (!name && !value) continue;
+        fields.push({ name: name || '\u200B', value: value || '\u200B', inline });
+        if (fields.length >= 25) break;
+      }
+      return fields;
+    }
+
+    function buildPayload() {
+      const content = $('#content').value;
+      const embed = {};
+
+      const title = $('#embedTitle').value.trim();
+      const url = $('#embedUrl').value.trim();
+      const desc = $('#embedDescription').value.trim();
+      const color = hexToInt($('#embedColor').value);
+      const ts = $('#embedTimestamp').checked ? new Date().toISOString() : undefined;
+      const aName = $('#authorName').value.trim();
+      const aUrl = $('#authorUrl').value.trim();
+      const aIcon = $('#authorIcon').value.trim();
+      const thumb = $('#thumbUrl').value.trim();
+      const image = $('#imageUrl').value.trim();
+      const fText = $('#footerText').value.trim();
+      const fIcon = $('#footerIcon').value.trim();
+      const fields = collectFields();
+
+      if (title) embed.title = title;
+      if (url) embed.url = url;
+      if (desc) embed.description = desc;
+      embed.color = color;
+      if (ts) embed.timestamp = ts;
+      if (aName || aUrl || aIcon) embed.author = { name: aName || undefined, url: aUrl || undefined, icon_url: aIcon || undefined };
+      if (thumb) embed.thumbnail = { url: thumb };
+      if (image) embed.image = { url: image };
+      if (fText || fIcon) embed.footer = { text: fText || '', icon_url: fIcon || undefined };
+      if (fields.length) embed.fields = fields;
+
+      const username = $('#senderName').value.trim();
+      const avatar_url = $('#senderAvatar').value.trim();
+      const allowed_mentions = buildAllowedMentions($('#allowMentions').value);
+
+      const payload = {
+        content: content || undefined,
+        username: username || undefined,
+        avatar_url: avatar_url || undefined,
+        allowed_mentions,
+        embeds: [embed],
+      };
+
+      return payload;
+    }
+
+    function renderPreview() {
+      const payload = buildPayload();
+      // JSON
+      $('#rawPayload').textContent = JSON.stringify(payload, null, 2);
+
+      // Visual (simple approximation)
+      const e = payload.embeds?.[0] || {};
+      const color = e.color ? `#${e.color.toString(16).padStart(6, '0')}` : '#5865F2';
+      const ts = e.timestamp ? new Date(e.timestamp).toLocaleString() : '';
+      const authorBlock = e.author?.name ? `
+        <div class="flex items-center gap-2 mb-2">
+          ${e.author.icon_url ? `<img src="${e.author.icon_url}" class="h-5 w-5 rounded-full"/>` : ''}
+          <span class="text-slate-300 text-sm">${e.author.name}</span>
+        </div>` : '';
+      const footerBlock = e.footer?.text ? `
+        <div class="flex items-center gap-2 text-xs text-slate-400 mt-3">
+          ${e.footer.icon_url ? `<img src="${e.footer.icon_url}" class="h-4 w-4 rounded"/>` : ''}
+          <span>${e.footer.text}</span>
+          ${ts ? `<span class="ml-auto">${ts}</span>` : ''}
+        </div>` : (ts ? `<div class="text-right text-xs text-slate-400 mt-3">${ts}</div>` : '');
+      const thumb = e.thumbnail?.url ? `<img src="${e.thumbnail.url}" class="h-16 w-16 rounded object-cover ml-3"/>` : '';
+      const image = e.image?.url ? `<img src="${e.image.url}" class="rounded-xl border border-slate-700 mt-3 max-h-64 object-contain"/>` : '';
+      const titleBlock = e.title ? `<div class="text-base font-semibold text-slate-100">${e.url ? `<a href="${e.url}" class="text-indigo-400 hover:underline">${e.title}</a>` : e.title}</div>` : '';
+      const descBlock = e.description ? `<div class="text-sm text-slate-200 whitespace-pre-line mt-1">${e.description}</div>` : '';
+      const fields = (e.fields || []).map(f => `
+        <div class="${f.inline ? 'col-span-6' : 'col-span-12'}">
+          <div class="text-[11px] uppercase tracking-wide text-slate-400">${f.name || '\u200B'}</div>
+          <div class="text-sm text-slate-200 whitespace-pre-line">${f.value || '\u200B'}</div>
+        </div>`).join('');
+
+      $('#preview').innerHTML = `
+        ${payload.content ? `<div class="mb-3 text-sm">${payload.content}</div>` : ''}
+        <div class="grid grid-cols-[4px_1fr] gap-3">
+          <div class="rounded bg-[${color}]"></div>
+          <div>
+            ${authorBlock}
+            <div class="flex">
+              <div class="flex-1">
+                ${titleBlock}
+                ${descBlock}
+                ${fields ? `<div class="grid grid-cols-12 gap-3 mt-3">${fields}</div>` : ''}
+                ${image}
+                ${footerBlock}
+              </div>
+              ${thumb}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function saveState() {
+      const state = {
+        mode: $$('input[name="mode"]').find(x => x.checked)?.value || 'webhook',
+        webhookUrl: $('#webhookUrl').value,
+        threadId: $('#threadId').value,
+        allowMentions: $('#allowMentions').value,
+        relayChannelId: $('#relayChannelId').value,
+        relayUrl: $('#relayUrl').value,
+        senderName: $('#senderName').value,
+        senderAvatar: $('#senderAvatar').value,
+        content: $('#content').value,
+        embed: {
+          title: $('#embedTitle').value,
+          url: $('#embedUrl').value,
+          color: $('#embedColor').value,
+          timestamp: $('#embedTimestamp').checked,
+          description: $('#embedDescription').value,
+          authorName: $('#authorName').value,
+          authorUrl: $('#authorUrl').value,
+          authorIcon: $('#authorIcon').value,
+          thumbUrl: $('#thumbUrl').value,
+          imageUrl: $('#imageUrl').value,
+          footerText: $('#footerText').value,
+          footerIcon: $('#footerIcon').value,
+          fields: collectFields(),
+        }
+      };
+      localStorage.setItem('discord-embed-builder', JSON.stringify(state));
+    }
+
+    function loadState() {
+      const raw = localStorage.getItem('discord-embed-builder');
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (s.mode) $$('input[name="mode"]').forEach(r => r.checked = (r.value === s.mode));
+        $('#webhookUrl').value = s.webhookUrl || '';
+        $('#threadId').value = s.threadId || '';
+        $('#allowMentions').value = s.allowMentions || 'none';
+        $('#relayChannelId').value = s.relayChannelId || '';
+        $('#relayUrl').value = s.relayUrl || '';
+        $('#senderName').value = s.senderName || '';
+        $('#senderAvatar').value = s.senderAvatar || '';
+        $('#content').value = s.content || '';
+
+        if (s.embed) {
+          $('#embedTitle').value = s.embed.title || '';
+          $('#embedUrl').value = s.embed.url || '';
+          $('#embedColor').value = s.embed.color || '#5865F2';
+          $('#embedTimestamp').checked = !!s.embed.timestamp;
+          $('#embedDescription').value = s.embed.description || '';
+          $('#authorName').value = s.embed.authorName || '';
+          $('#authorUrl').value = s.embed.authorUrl || '';
+          $('#authorIcon').value = s.embed.authorIcon || '';
+          $('#thumbUrl').value = s.embed.thumbUrl || '';
+          $('#imageUrl').value = s.embed.imageUrl || '';
+          $('#footerText').value = s.embed.footerText || '';
+          $('#footerIcon').value = s.embed.footerIcon || '';
+          // fields
+          $('#fieldsContainer').innerHTML = '';
+          (s.embed.fields || []).forEach(addFieldRow);
+        }
+      } catch {}
+      toggleModePanels();
+      renderPreview();
+    }
+
+    function toggleModePanels() {
+      const mode = $$('input[name="mode"]').find(x => x.checked)?.value || 'webhook';
+      $('#webhookSettings').classList.toggle('hidden', mode !== 'webhook');
+      $('#relaySettings').classList.toggle('hidden', mode !== 'relay');
+    }
+
+    function addFieldRow(data = {}) {
+      const tpl = $('#fieldTemplate');
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      $('.field-name', node).value = data.name || '';
+      $('.field-value', node).value = data.value || '';
+      $('.field-inline', node).checked = !!data.inline;
+      $('.btn-remove', node).addEventListener('click', () => {
+        node.remove();
+        saveState();
+        renderPreview();
+      });
+      $('#fieldsContainer').appendChild(node);
+    }
+
+    // ---------- Send logic ----------
+    async function sendWebhook(payload) {
+      const url = new URL($('#webhookUrl').value);
+      const threadId = $('#threadId').value.trim();
+      if (threadId) url.searchParams.set('thread_id', threadId);
+
+      const res = await fetch(url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`Webhook error ${res.status}`);
+      return await res.json().catch(() => ({}));
+    }
+
+    async function sendRelay(payload) {
+      const relayUrl = $('#relayUrl').value.trim();
+      const channelId = $('#relayChannelId').value.trim();
+      if (!relayUrl || !channelId) throw new Error('Relay URL and Channel ID required');
+
+      const res = await fetch(relayUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channelId, payload }),
+      });
+      if (!res.ok) throw new Error(`Relay error ${res.status}`);
+      return await res.json().catch(() => ({}));
+    }
+
+    // ---------- Events ----------
+    $$('input, textarea, select').forEach(el => {
+      el.addEventListener('input', () => { saveState(); renderPreview(); });
+      el.addEventListener('change', () => { saveState(); renderPreview(); });
+    });
+
+    $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
+      toggleModePanels(); saveState();
+    }));
+
+    $('#btnAddField').addEventListener('click', (e) => {
+      e.preventDefault();
+      if ($$('#fieldsContainer .field-row').length >= 25) return;
+      addFieldRow(); saveState(); renderPreview();
+    });
+
+    $('#btnExportJSON').addEventListener('click', async () => {
+      try {
+        const text = $('#rawPayload').textContent;
+        await navigator.clipboard.writeText(text);
+        $('#sendStatus').textContent = 'Copied payload to clipboard.';
+        setTimeout(() => $('#sendStatus').textContent = '', 1500);
+      } catch {}
+    });
+
+    $('#btnReset').addEventListener('click', () => {
+      localStorage.removeItem('discord-embed-builder');
+      location.reload();
+    });
+
+    $('#btnSend').addEventListener('click', async () => {
+      const btn = $('#btnSend');
+      const status = $('#sendStatus');
+      btn.disabled = true; status.textContent = 'Sending...';
+      try {
+        const payload = buildPayload();
+        const mode = $$('input[name="mode"]').find(x => x.checked)?.value || 'webhook';
+        const result = mode === 'relay' ? await sendRelay(payload) : await sendWebhook(payload);
+        status.textContent = 'Sent ✔';
+        setTimeout(() => status.textContent = '', 2000);
+      } catch (e) {
+        status.textContent = e.message || 'Send failed';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // init
+    loadState();
+
+  </script>
+</body>
+</html>
